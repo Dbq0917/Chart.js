@@ -10,7 +10,7 @@ Namespace: `options.plugins.decimation`, the global options for the plugin are d
 | ---- | ---- | ------- | -----------
 | `enabled` | `boolean` | `false` | Is decimation enabled?
 | `algorithm` | `string` | `'min-max'` | Decimation algorithm to use. See the [more...](#decimation-algorithms)
-| `samples` | `number` | | If the `'lttb'` algorithm is used, this is the number of samples in the output dataset. Defaults to the canvas width to pick 1 sample per pixel.
+| `samples` | `number` | | If the `'lttb'` algorithm is used, this is the exact number of samples in the output dataset. Defaults to the canvas width to pick 1 sample per pixel.
 | `threshold` | `number` | | If the number of samples in the current axis range is above this value, the decimation will be triggered. Defaults to 4 times the canvas width.<br />The number of point after decimation can be higher than the `threshold` value.
 
 ## Decimation Algorithms
@@ -22,11 +22,15 @@ Decimation algorithm to use for data. Options are:
 
 ### Largest Triangle Three Bucket (LTTB) Decimation
 
-[LTTB](https://github.com/sveinn-steinarsson/flot-downsample) decimation reduces the number of data points significantly. This is most useful for showing trends in data using only a few data points.
+The LTTB budget is used to keep the trend visible with a small number of samples. Prominent local extrema are selected first, together with their neighbouring samples so narrow spikes keep their value and area. The remaining budget is spread evenly over the range to preserve the trapezoidal area and the shape of the baseline.
 
 ### Min/Max Decimation
 
-[Min/max](https://digital.ni.com/public.nsf/allkb/F694FFEEA0ACF282862576020075F784) decimation will preserve peaks in your data but could require up to 4 points for each pixel. This type of decimation would work well for a very noisy signal where you need to see data peaks.
+[Min/max](https://digital.ni.com/public.nsf/allkb/F694FFEEA0ACF282862576020075F784) decimation keeps the first, last, minimum, maximum and midpoint of each pixel column. Local extrema are ranked by prominence and kept in addition, so alarm peaks are not lost when they share a pixel column. This type of decimation works well for a noisy signal where both peaks and the area below the line matter.
+
+Both algorithms keep references to the original data points. Tooltip and scriptable-option contexts therefore read the exact raw `x` and `y` values of a selected sample. Selection is deterministic for the same data, options and chart size.
+
+While decimation is active, `dataset.data.push(...)` is routed to the original data array so live updates do not get lost. When animations are disabled and both axes have fixed `min`/`max` bounds, appending points to a `'min-max'` dataset takes an incremental path: only the new elements and line segments are updated and drawn. The next regular update falls back to the full render path.
 
 ## Requirements
 
